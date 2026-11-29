@@ -24,3 +24,4 @@ Append-only: add entries at the end, never edit or remove one (CI enforces it). 
 - 2026-11-28 looper issue Pinned images behind their lines: relock (tacplus.lock: tacplus 2.6.14 → 2.6.16, and 1 more) (#18)
 - 2026-11-29 looper release v0.2.1 (https://github.com/tacplus-dev/redo/releases/tag/v0.2.1)
 - 2026-11-29 looper release v0.2.2 (https://github.com/tacplus-dev/redo/releases/tag/v0.2.2)
+- 2026-11-29 looper issue Pinned images behind their lines: relock (tacplus.lock: tacplus 2.6.16 → 2.6.17, and 1 more) (#22)
