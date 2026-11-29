@@ -76,7 +76,7 @@ fn layers_the_prebuilt_binary_on_the_base_and_compiles_nothing() {
 fn installs_ca_certificates() {
     let run = with("RUN");
     assert!(
-        run.iter().any(|i| i.contains("apt-get install") && i.contains("ca-certificates")),
+        run.iter().any(|i| i.contains("install -y --no-install-recommends ca-certificates")),
         "no ca-certificates in {run:#?}"
     );
 }
