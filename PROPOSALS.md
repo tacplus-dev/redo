@@ -36,6 +36,15 @@ the looper then marks it `promoted` or `declined` here with the date.
   (2026-11-25, #17: the default now carries the digest, `debian:trixie-slim@sha256:8aa5a7bf…`, and tests/release.rs
   requires one; the nightly relock moves it. The `apt-get upgrade` at build is still open.) (Nightly scan
   2026-11-29: it is now a bug, #20: the pinned base ships libzstd1 below Debian's fix for CVE-2026-124851, HIGH.)
+  (2026-11-29, #20: done: the Dockerfile upgrades the base from snapshot.debian.org's trixie, trixie-updates and
+  trixie-security at 20261128T000000Z and fails the build below libzstd1 1.5.7+dfsg-1+deb13u1, as gateway does.
+  Left: once the nightly relock moves the digest to a `trixie-slim` that carries the fix, drop the floor and its
+  check in tests/release.rs; move the snapshot date with each later floor.)
+- **Scan the release image, not only the build's outputs** (2026-11-29, #20): the build pipeline's security
+  checks (gitlab.com/tacplus-dev/build) ran trivy over the build's outputs but never over the Dockerfile's base, so
+  CVE-2026-124851 in libzstd1 reached main and only the nightly scan found it. Running trivy over the base plus
+  the Dockerfile's upgrade (or over the image built from it) in the security checks would catch this kind of lag
+  on the land that brings it. That is a change to the build pipeline, so it is that repository's to take up.
 - **Ship each operation with its append's `trace_id`, once the sys contract carries one** (2026-11-15, nightly
   scan): tacplus's USER.md ("Distributed Tracing") says `trace_id` (field 200) is on every message, but the
   messages tacplus 2.6.1 generates for the sys contract `redolog.Redo` (`RedoAppend`, `RedoAck`,
