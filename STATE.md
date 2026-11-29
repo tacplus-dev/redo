@@ -1,9 +1,10 @@
 # State: redo
 
-Overwritten to stay current (loopers and agents). Last updated: 2026-11-29 by the looper (#22).
+Overwritten to stay current (loopers and agents). Last updated: 2026-11-29 by the looper (#20).
 
-- **Version / line:** v0.2.1 (source tags on main; v0.1.0 the first, 2026-11-07; v0.1.6 the relock of #14; v0.1.7 the release
-  Dockerfile of #15; v0.1.8 its base pinned by digest, #17; v0.2.0 redo as a `/system` service, #19; v0.2.1 the relock of #22 (tacplus 2.6.17 pinned); v0.2.2, the patch of #20, the base upgraded at build, once it lands); tacplus floor 2.6, pinned by
+- **Version / line:** v0.2.2 (source tags on main; v0.1.0 the first, 2026-11-07; v0.1.6 the relock of #14; v0.1.7 the release
+  Dockerfile of #15; v0.1.8 its base pinned by digest, #17; v0.2.0 redo as a `/system` service, #19; v0.2.1 the relock of #22
+  (tacplus 2.6.17 pinned); v0.2.2 the patch of #20, the base upgraded at build); tacplus floor 2.6, pinned by
   tacplus.lock (tacplus 2.6.17 and its `build` image by digest, #8; relocked in #13, #14, #19 and #22)
 - **Works:** the build pipeline (gitlab.com/tacplus-dev/build) on every land: `just gates` (justfile: generate with
   the pinned tacplus, `cargo build --all-targets --locked`, `cargo test --locked`) and the security checks, whose
