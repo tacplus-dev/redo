@@ -81,6 +81,39 @@ fn installs_ca_certificates() {
     );
 }
 
+/// The base tag lags Debian's security fixes (#20: trixie-slim 13.8 ships libzstd1 1.5.7+dfsg-1,
+/// CVE-2026-124851), so the image upgrades it at build from a dated snapshot of trixie, trixie-updates and
+/// trixie-security, the way gateway's does (gateway#38), and fails below the fixed version.
+#[test]
+fn upgrades_the_base_from_a_dated_snapshot_and_fails_below_the_fixed_versions() {
+    let run = with("RUN");
+    let upgrade = run
+        .iter()
+        .find(|i| i.contains("upgrade -y"))
+        .unwrap_or_else(|| panic!("no apt-get upgrade in {run:#?}"));
+    let snapshot = "http://snapshot.debian.org/archive/%s/";
+    let at = upgrade
+        .find(snapshot)
+        .map(|n| &upgrade[n + snapshot.len()..])
+        .unwrap_or_else(|| panic!("the upgrade is not from snapshot.debian.org: {upgrade}"));
+    // A fixed date, one that carries the fix: trixie-security had it on 2026-11-24T21:57:23Z.
+    let date = &at[..at.find('/').expect("a snapshot date")];
+    assert!(
+        date.len() == 16 && date.as_bytes()[8] == b'T' && date.ends_with('Z') && date >= "20261125T000000Z",
+        "the snapshot is not dated on or after 20261125T000000Z: {date}"
+    );
+    for suite in ["debian trixie ", "debian trixie-updates ", "debian-security trixie-security"] {
+        assert!(upgrade.contains(suite), "the upgrade does not read {suite:?}: {upgrade}");
+    }
+    assert!(upgrade.contains("update") && upgrade.contains("--no-install-recommends"), "{upgrade}");
+    assert!(
+        upgrade.contains("dpkg --compare-versions") && upgrade.contains("libzstd1=1.5.7+dfsg-1+deb13u1"),
+        "no libzstd1 floor at 1.5.7+dfsg-1+deb13u1 in {upgrade}"
+    );
+    assert!(upgrade.contains("exit 1"), "the floor does not fail the build: {upgrade}");
+    assert!(upgrade.contains("rm -rf") && upgrade.contains("/var/lib/apt/lists/*"), "the lists stay: {upgrade}");
+}
+
 #[test]
 fn runs_under_the_launcher_probing_the_chassis_plaintext_health_port() {
     has("ARG TARGETARCH");
