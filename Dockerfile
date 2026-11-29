@@ -23,9 +23,26 @@ LABEL org.opencontainers.image.authors="Jody Scott <jody@thescottsweb.com>" \
       org.opencontainers.image.description="Durability for every tenant's Stratum, and its copy at a second site"
 
 # The chassis talks TLS to kernel: ca-certificates is not in the slim base.
-RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates \
- && rm -rf /var/lib/apt/lists/*
+# The base tag lags Debian's fixes (13.8's ships libzstd1 1.5.7+dfsg-1,
+# CVE-2026-124851): upgrade it from trixie, trixie-updates and trixie-security
+# as snapshot.debian.org dated them, so every build installs the same packages,
+# fail the build below the fixed versions (#20, as gateway#38 does), and drop
+# what apt and dpkg write (lists, caches, logs). Drop the floor once the
+# relocked digest carries the fix.
+RUN printf 'deb [check-valid-until=no] http://snapshot.debian.org/archive/%s/20261128T000000Z/ %s main\n' \
+      debian trixie debian trixie-updates debian-security trixie-security > /tmp/snapshot.list \
+ && apt="apt-get -qq -o Dir::Etc::SourceList=/tmp/snapshot.list -o Dir::Etc::SourceParts=/nonexistent -o Acquire::Retries=3" \
+ && $apt update \
+ && DEBIAN_FRONTEND=noninteractive $apt upgrade -y --no-install-recommends \
+ && DEBIAN_FRONTEND=noninteractive $apt install -y --no-install-recommends ca-certificates \
+ && for floor in libzstd1=1.5.7+dfsg-1+deb13u1; do \
+      have="$(dpkg-query -W -f='${Version}' "${floor%%=*}")"; \
+      dpkg --compare-versions "$have" ge "${floor#*=}" \
+        || { echo "${floor%%=*} $have is older than ${floor#*=} (#20)" >&2; exit 1; }; \
+    done \
+ && $apt clean \
+ && rm -rf /tmp/snapshot.list /var/lib/apt/lists/* /var/cache/apt/*.bin /var/log/apt/* /var/log/dpkg.log \
+      /var/log/alternatives.log /var/cache/debconf/*-old /var/lib/dpkg/*-old
 
 # redo needs no root. It runs as a fixed UID/GID, not a useradd default, so the
 # operator's securityContext (runAsUser/runAsGroup 65532) can name it. It owns
