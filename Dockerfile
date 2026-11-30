@@ -5,6 +5,28 @@
 # once per platform (linux/arm64, and linux/amd64), the RUN steps running under
 # QEMU for a platform the worker is not. tests/release.rs checks this file.
 
+# Every service runs under the launcher (github.com/tacplus-dev/launcher): PID 1
+# that forwards signals, propagates the exit code, and kills a deadlocked child
+# on gRPC health. It is the pinned release LAUNCHER_VERSION, downloaded from its
+# GitHub release and verified against that release's checksums.txt (the sha256
+# on each ADD below): a mismatch fails the build. To move it, change the version
+# and both sha256s together. Not the launcher the fleet's pipeline puts beside
+# this file: that one is built from the commit its images/pins.yaml names, and
+# before v0.1.0 (launcher#7) its probe spoke TLS to HEALTH_PORT, which the
+# plaintext port refuses, so it killed redo every HEALTH_TIMEOUT (#23).
+ARG LAUNCHER_VERSION=v0.1.0
+
+# Both platforms' launchers, each verified; the image copies its own platform's
+# (COPY --from=launcher below), as kernel's does.
+FROM scratch AS launcher
+ARG LAUNCHER_VERSION
+ADD --checksum=sha256:903693ab56879b5a5b54779c3e20efa3ddd5f1269fb0c2274882befb7df69e0f --chmod=755 \
+    https://github.com/tacplus-dev/launcher/releases/download/${LAUNCHER_VERSION}/launcher-linux-amd64 \
+    /launcher-linux-amd64
+ADD --checksum=sha256:f07933da11e08812afa87d814ecbd187087f20c2af7f62d0c1d356754643ec16 --chmod=755 \
+    https://github.com/tacplus-dev/launcher/releases/download/${LAUNCHER_VERSION}/launcher-linux-arm64 \
+    /launcher-linux-arm64
+
 # The base is a build argument: a fleet may hand in its own hardened base, the
 # default is the public one (glibc, as the binary is built for), pinned by
 # digest (#17): the nightly relock moves it to the tag's newest.
@@ -55,13 +77,10 @@ RUN groupadd --system --gid 65532 redo \
 
 COPY target/release/redo /usr/local/bin/redo
 
-# Every service runs under the launcher (github.com/tacplus-dev/launcher): PID 1
-# that forwards signals, propagates the exit code, and kills a deadlocked child
-# on gRPC health. The fleet's image pipeline puts the binary beside the Dockerfile.
 # The launcher probes plaintext (no HEALTH_CA): the chassis's health_probe_port,
 # 8444 by default, which serves only grpc.health.v1, not the TLS port 8443.
 ARG TARGETARCH
-COPY launcher-linux-${TARGETARCH} /usr/local/bin/launcher
+COPY --from=launcher /launcher-linux-${TARGETARCH} /usr/local/bin/launcher
 ENV LAUNCH_CMD="redo" HEALTH_PORT=8444
 USER 65532:65532
 ENTRYPOINT ["launcher"]

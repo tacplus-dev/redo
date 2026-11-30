@@ -1,7 +1,8 @@
 //! The release image (Dockerfile, #15), read against what the fleet's image pipeline hands it
 //! (tacplus-dev/fleet-seatrials images/service.cloudbuild.yaml): the binary pre-built at target/release/redo,
-//! the launcher beside the Dockerfile as launcher-linux-<arch>, and the build args VERSION, VCS_REF and
-//! TARGETARCH, for linux/arm64 and linux/amd64.
+//! and the build args VERSION, VCS_REF and TARGETARCH, for linux/arm64 and linux/amd64. It also hands in a
+//! launcher beside the Dockerfile, launcher-linux-<arch>, built from the commit its images/pins.yaml names,
+//! which the image does not take: it pins its own launcher release (#23).
 
 use std::path::{Path, PathBuf};
 
@@ -52,8 +53,8 @@ fn layers_the_prebuilt_binary_on_the_base_and_compiles_nothing() {
     // A public base by default (glibc: the pipeline builds <arch>-unknown-linux-gnu); a fleet may hand in its own.
     assert_eq!(
         with("FROM"),
-        ["FROM ${BASE_IMAGE}"],
-        "one stage, from the base argument"
+        ["FROM scratch AS launcher", "FROM ${BASE_IMAGE}"],
+        "the launcher's release, then the image from the base argument"
     );
     // The default pinned by digest (#17): the tag alone names whatever it is the day of the build.
     let all = instructions();
@@ -114,14 +115,41 @@ fn upgrades_the_base_from_a_dated_snapshot_and_fails_below_the_fixed_versions() 
     assert!(upgrade.contains("rm -rf") && upgrade.contains("/var/lib/apt/lists/*"), "the lists stay: {upgrade}");
 }
 
+/// The launcher release the image pins, and its assets' sha256 (the release's checksums.txt).
+const LAUNCHER_VERSION: &str = "v0.1.0";
+const LAUNCHER_SHA256: [(&str, &str); 2] = [
+    ("amd64", "903693ab56879b5a5b54779c3e20efa3ddd5f1269fb0c2274882befb7df69e0f"),
+    ("arm64", "f07933da11e08812afa87d814ecbd187087f20c2af7f62d0c1d356754643ec16"),
+];
+
 #[test]
 fn runs_under_the_launcher_probing_the_chassis_plaintext_health_port() {
-    has("ARG TARGETARCH");
-    has("COPY launcher-linux-${TARGETARCH} /usr/local/bin/launcher");
     has(r#"ENTRYPOINT ["launcher"]"#);
-    // The launcher probes plaintext unless given HEALTH_CA (tacplus-dev/launcher#7): the chassis's
-    // health_probe_port, never the TLS port 8443, where every probe would fail and the launcher kill redo.
+    // The launcher probes plaintext unless given HEALTH_CA from v0.1.0 on (tacplus-dev/launcher#7); before it
+    // (the commit the fleet's pins.yaml builds, c575e14) it spoke TLS to HEALTH_PORT, which the plaintext port
+    // refuses, and the launcher killed redo every HEALTH_TIMEOUT (#23). So the image pins the release, each
+    // platform's asset by its sha256, and never takes the launcher the pipeline puts beside the Dockerfile.
+    has(&format!("ARG LAUNCHER_VERSION={LAUNCHER_VERSION}"));
+    has("ARG LAUNCHER_VERSION");
+    for (arch, sum) in LAUNCHER_SHA256 {
+        has(&format!(
+            "ADD --checksum=sha256:{sum} --chmod=755 \
+             https://github.com/tacplus-dev/launcher/releases/download/${{LAUNCHER_VERSION}}/launcher-linux-{arch} \
+             /launcher-linux-{arch}"
+        ));
+    }
+    has("ARG TARGETARCH");
+    let launchers: Vec<String> = instructions().into_iter().filter(|i| i.contains("/usr/local/bin/launcher")).collect();
+    assert_eq!(
+        launchers,
+        ["COPY --from=launcher /launcher-linux-${TARGETARCH} /usr/local/bin/launcher"],
+        "the image's launcher is not the pinned release's"
+    );
+    // The plaintext probe on the chassis's plaintext health_probe_port, never the TLS port 8443: no HEALTH_CA,
+    // which would make it speak TLS to a port that answers plaintext.
     has(r#"ENV LAUNCH_CMD="redo" HEALTH_PORT=8444"#);
+    let all = instructions();
+    assert!(!all.iter().any(|i| i.contains("HEALTH_CA")), "HEALTH_CA makes the probe speak TLS to 8444: {all:#?}");
 }
 
 /// The generated grpcserver's default health_probe_port, which redo's config does not override.
@@ -186,5 +214,6 @@ fn the_build_context_keeps_what_the_dockerfile_copies_and_drops_the_rest() {
         lines.iter().position(|l| *l == "target/") < lines.iter().position(|l| *l == "!target/release/redo"),
         "the exception must follow target/: {lines:?}"
     );
-    assert!(!lines.iter().any(|l| l.starts_with("launcher")), "the launcher is ignored: {lines:?}");
+    // The launcher the pipeline puts beside the Dockerfile is not the image's (#23): keep it out.
+    assert!(lines.contains(&"launcher-linux-*"), "no launcher-linux-* in .dockerignore: {lines:?}");
 }

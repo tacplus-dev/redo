@@ -1,6 +1,6 @@
 # State: redo
 
-Overwritten to stay current (loopers and agents). Last updated: 2026-11-29 by the looper (#20).
+Overwritten to stay current (loopers and agents). Last updated: 2026-11-30 by the looper (#23).
 
 - **Version / line:** v0.2.2 (source tags on main; v0.1.0 the first, 2026-11-07; v0.1.6 the relock of #14; v0.1.7 the release
   Dockerfile of #15; v0.1.8 its base pinned by digest, #17; v0.2.0 redo as a `/system` service, #19; v0.2.1 the relock of #22
@@ -19,8 +19,10 @@ Overwritten to stay current (loopers and agents). Last updated: 2026-11-29 by th
   60 s `DEADLINE`, so a write-back backlog after a compile does not fail the gates (#7).
   The release [Dockerfile](Dockerfile) the fleet's image pipeline builds (pre-built binary and launcher, base
   `debian:trixie-slim` pinned by digest (#17) and upgraded at build from a dated snapshot.debian.org of trixie, trixie-updates
-  and trixie-security, failing below libzstd1 1.5.7+dfsg-1+deb13u1 (CVE-2026-124851, #20), 65532:65532, `HEALTH_PORT=8444`),
-  checked by tests/release.rs in the gates (#15).
+  and trixie-security, failing below libzstd1 1.5.7+dfsg-1+deb13u1 (CVE-2026-124851, #20), 65532:65532, `HEALTH_PORT=8444`
+  with no `HEALTH_CA` under the launcher release v0.1.0 pinned by sha256, whose probe is plaintext, not the fleet's
+  pre-launcher#7 build that probed TLS and killed redo every 5 minutes on seatrials (#23)), checked by tests/release.rs
+  in the gates (#15).
 - **Released / deployed:** nowhere yet.
 - **Known gaps:** no deployed second site: a `DURABILITY_REMOTE` append is refused (FAILED_PRECONDITION) until the
   cross-deployment link (tacplus#204, #1 step 2). No published image or GitHub release yet (#2): the Dockerfile exists (#15), not the release workflow. Never run in a fleet: the
