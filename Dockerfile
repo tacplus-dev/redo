@@ -16,6 +16,13 @@
 # plaintext port refuses, so it killed redo every HEALTH_TIMEOUT (#23).
 ARG LAUNCHER_VERSION=v0.1.0
 
+# The base is a build argument: a fleet may hand in its own hardened base, the
+# default is the public one (glibc, as the binary is built for), pinned by
+# digest (#17): the nightly relock moves it to the tag's newest. Declared
+# before the first FROM, so it is global and FROM ${BASE_IMAGE} sees it: after
+# a FROM it would be that stage's alone, and the base blank (v0.2.3, #23).
+ARG BASE_IMAGE=debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+
 # Both platforms' launchers, each verified; the image copies its own platform's
 # (COPY --from=launcher below), as kernel's does.
 FROM scratch AS launcher
@@ -27,10 +34,6 @@ ADD --checksum=sha256:f07933da11e08812afa87d814ecbd187087f20c2af7f62d0c1d3567546
     https://github.com/tacplus-dev/launcher/releases/download/${LAUNCHER_VERSION}/launcher-linux-arm64 \
     /launcher-linux-arm64
 
-# The base is a build argument: a fleet may hand in its own hardened base, the
-# default is the public one (glibc, as the binary is built for), pinned by
-# digest (#17): the nightly relock moves it to the tag's newest.
-ARG BASE_IMAGE=debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 FROM ${BASE_IMAGE}
 
 ARG VCS_REF
