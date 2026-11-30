@@ -1,5 +1,6 @@
-# The image copies the pre-built binary and the launcher beside this file
-# (Dockerfile); the fleet pipeline's build tree stays out of the context.
+# The image copies the pre-built binary (Dockerfile); the fleet pipeline's build
+# tree stays out of the context, and so does the launcher it puts beside this
+# file: the image pins its own release (#23).
 target/
 !target/release/redo
 .cargo/
@@ -8,3 +9,4 @@ target/
 src/
 proto/
 tests/
+launcher-linux-*
