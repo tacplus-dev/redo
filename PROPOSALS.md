@@ -92,6 +92,17 @@ the looper then marks it `promoted` or `declined` here with the date.
   `--cfg curve25519_dalek_backend="avx512"` or `target_feature=+avx512ifma,+avx512vl` (or `-C target-cpu=native`
   on such a CPU), and nothing in redo's build sets either. `cargo update -p curve25519-dalek --precise 5.1.0` would
   clear it.)
+- **One launcher pin for the fleet and the images** (2026-11-30, #23): fleet-seatrials' `images/pins.yaml` still
+  builds `launcher_commit` c575e14 (before launcher#7, whose probe speaks TLS with any certificate) and its
+  `service.cloudbuild.yaml` puts it beside every service's Dockerfile. redo took it until #23, which pins the
+  v0.1.0 release by sha256 in the Dockerfile (as kernel and eventbus do) and ignores the pipeline's copy. Each
+  image now moves its own launcher pin, and the fleet still builds and hands over one nobody should take. A
+  launcher line the fleet lock resolves (or `pins.yaml` naming the release) would move every image at once.
+  The roadmap holds this already: tacplus-dev/roadmap suggestions/2026-11-17-launcher-is-pinned-by-release-in-every-image-that-runs-it-and-the-move-to-v0-1-0-brings-the-probe-s-port.md.
+- **A smoke check of the image under its launcher** (2026-11-30, #23): tests/release.rs reads the Dockerfile; no
+  check runs the image and waits past `HEALTH_TIMEOUT` for the launcher to keep redo up and `SERVING`. That is
+  what failed on seatrials, and only a deploy showed it. A build-image job with a container runtime could run it
+  with `HEALTH_INTERVAL=1s HEALTH_TIMEOUT=5s` (eventbus#46 proposes the same).
 
 ## Promoted / declined
 - **redo as a `/system` service on tacplus 2.6.16, released** (2026-11-28, #19; approved for Jody 2026-11-28, built
