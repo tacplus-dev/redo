@@ -62,14 +62,87 @@ fn layers_the_prebuilt_binary_on_the_base_and_compiles_nothing() {
         i.strip_prefix("ARG BASE_IMAGE=debian:trixie-slim@sha256:")
             .is_some_and(|d| d.len() == 64 && d.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
     });
-    let from = all.iter().position(|i| i == "FROM ${BASE_IMAGE}");
+    // Before the first FROM, which makes it global: after one it is that stage's, and FROM ${BASE_IMAGE} blank.
+    let from = all.iter().position(|i| i.starts_with("FROM "));
     assert!(
         base.is_some() && base < from,
-        "ARG BASE_IMAGE=debian:trixie-slim@sha256:<digest> before the FROM: {all:#?}"
+        "ARG BASE_IMAGE=debian:trixie-slim@sha256:<digest> before the first FROM: {all:#?}"
     );
     has("COPY target/release/redo /usr/local/bin/redo");
     for i in with("RUN") {
         assert!(!i.contains("cargo") && !i.contains("rustc"), "the image compiles: {i}");
+    }
+}
+
+/// The `${NAME}`s an instruction names (Docker's own expansion: `$NAME` and `${NAME:-default}` forms included).
+fn variables(instruction: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut rest = instruction;
+    while let Some(n) = rest.find('$') {
+        rest = &rest[n + 1..];
+        let braced = rest.starts_with('{');
+        let name: String = rest[usize::from(braced)..]
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+            .collect();
+        if !name.is_empty() {
+            out.push(name);
+        }
+    }
+    out
+}
+
+/// The build args Docker defines in every scope without an ARG (its automatic platform args).
+const AUTOMATIC: [&str; 8] = [
+    "TARGETPLATFORM",
+    "TARGETOS",
+    "TARGETARCH",
+    "TARGETVARIANT",
+    "BUILDPLATFORM",
+    "BUILDOS",
+    "BUILDARCH",
+    "BUILDVARIANT",
+];
+
+/// Docker's ARG scoping: an ARG before the first FROM is global, seen by the FROMs only (with its default, which
+/// a FROM needs when nobody hands the arg in); an ARG after a FROM belongs to that stage alone. v0.2.3 declared
+/// `ARG BASE_IMAGE=…` after #23's `FROM scratch AS launcher`, so it was the launcher stage's, `FROM ${BASE_IMAGE}`
+/// saw it blank and the fleet's image job failed ("base name (${BASE_IMAGE}) should not be blank"). The gates
+/// never build the image, so this reads every expansion against the scope Docker gives it.
+#[test]
+fn every_variable_the_dockerfile_expands_is_declared_in_its_scope() {
+    let all = instructions();
+    let first = all.iter().position(|i| i.starts_with("FROM ")).expect("a FROM");
+    let mut global: Vec<(String, bool)> = Vec::new();
+    for i in &all[..first] {
+        let decl = i.strip_prefix("ARG ").unwrap_or_else(|| panic!("only ARGs before the first FROM: {i}"));
+        let (name, default) = decl.split_once('=').map_or((decl, false), |(n, d)| (n, !d.is_empty()));
+        global.push((name.to_string(), default));
+    }
+    // Docker expands variables in these; a RUN's are its shell's, not Docker's.
+    let expands = ["ADD ", "COPY ", "ENV ", "LABEL ", "USER ", "WORKDIR ", "EXPOSE ", "VOLUME ", "STOPSIGNAL "];
+    let mut stage: Vec<String> = Vec::new();
+    for i in &all[first..] {
+        if i.starts_with("FROM ") {
+            for v in variables(i) {
+                assert!(
+                    AUTOMATIC.contains(&v.as_str()) || global.iter().any(|(n, d)| *n == v && *d),
+                    "{i}: {v} is not a global ARG with a default (an ARG before the first FROM): {all:#?}"
+                );
+            }
+            stage.clear();
+            continue;
+        }
+        if expands.iter().any(|k| i.starts_with(k)) {
+            for v in variables(i) {
+                assert!(stage.contains(&v), "{i}: {v} is not declared in its stage (ARG or ENV): {all:#?}");
+            }
+        }
+        if let Some(decl) = i.strip_prefix("ARG ") {
+            stage.push(decl.split('=').next().unwrap().to_string());
+        } else if let Some(decl) = i.strip_prefix("ENV ") {
+            stage.extend(decl.split_whitespace().filter_map(|kv| kv.split_once('=').map(|(k, _)| k.to_string())));
+        }
     }
 }
 
