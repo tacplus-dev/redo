@@ -83,6 +83,15 @@ the looper then marks it `promoted` or `declined` here with the date.
   `Url::origin()` on nested `blob:` URLs, fixed in 2.5.9; severity UNKNOWN, not blocking, so not filed. `url` comes
   in through `reqwest`, `tower-http` and the generated `service_im`; redo's own src never calls `Url::origin`.
   `cargo update -p url --precise 2.5.9` would clear it; a `tacplus pin` that moves Cargo.lock may do so too.)
+  (Nightly scan 2026-11-30, on the report of 31ceed8's land build, whose Cargo.lock is HEAD's 3b429aa: the same
+  four. A local `osv-scanner scan source --lockfile Cargo.lock` adds RUSTSEC-2026-0620, published
+  2026-11-29T12:00Z, after that build's advisory db: `curve25519-dalek` 5.0.0, wrong scalar multiplication on the
+  AVX-512 backend only (at worst a valid ed25519 signature under an attacker-chosen key reads as invalid), fixed in
+  5.1.0; severity UNKNOWN, not blocking, so not filed. It comes in through `ed25519-dalek`, pulled by the
+  generated `jwk`, `key` and `token`. 5.0.0 picks that backend only when built with
+  `--cfg curve25519_dalek_backend="avx512"` or `target_feature=+avx512ifma,+avx512vl` (or `-C target-cpu=native`
+  on such a CPU), and nothing in redo's build sets either. `cargo update -p curve25519-dalek --precise 5.1.0` would
+  clear it.)
 
 ## Promoted / declined
 - **redo as a `/system` service on tacplus 2.6.16, released** (2026-11-28, #19; approved for Jody 2026-11-28, built
