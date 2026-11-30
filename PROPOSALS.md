@@ -103,6 +103,12 @@ the looper then marks it `promoted` or `declined` here with the date.
   check runs the image and waits past `HEALTH_TIMEOUT` for the launcher to keep redo up and `SERVING`. That is
   what failed on seatrials, and only a deploy showed it. A build-image job with a container runtime could run it
   with `HEALTH_INTERVAL=1s HEALTH_TIMEOUT=5s` (eventbus#46 proposes the same).
+- **Build the release image in the gates** (2026-11-30, #23): v0.2.3 was tagged on green gates with a Dockerfile
+  that does not build (`ARG BASE_IMAGE` after #23's first `FROM`, so `FROM ${BASE_IMAGE}` was blank); only the
+  fleet's image job found it. tests/release.rs now reads every expansion against Docker's ARG scoping, but it is
+  a parse, not BuildKit. The build image has no container runtime, so `docker build --check` (or a full build of
+  the Dockerfile against a stub binary) needs a build-pipeline job that has one (gitlab.com/tacplus-dev/build),
+  for every service's Dockerfile at once.
 
 ## Promoted / declined
 - **redo as a `/system` service on tacplus 2.6.16, released** (2026-11-28, #19; approved for Jody 2026-11-28, built
