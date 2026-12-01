@@ -25,3 +25,8 @@ Append-only: add entries at the end, never edit or remove one (CI enforces it). 
 - 2026-11-29 looper release v0.2.1 (https://github.com/tacplus-dev/redo/releases/tag/v0.2.1)
 - 2026-11-29 looper release v0.2.2 (https://github.com/tacplus-dev/redo/releases/tag/v0.2.2)
 - 2026-11-29 looper issue Pinned images behind their lines: relock (tacplus.lock: tacplus 2.6.16 → 2.6.17, and 1 more) (#22)
+- 2026-11-29 looper issue Release image ships libzstd1 1.5.7+dfsg-1 (CVE-2026-124851 HIGH): the trixie-slim base lags Debian's fix and the Dockerfile never upgrades it (#20)
+- 2026-11-30 looper issue redo-0 is killed by its launcher on seatrials: the health probe speaks TLS to 127.0.0.1:8444, which answers plaintext (#23)
+- 2026-12-01 looper release v0.2.0 (https://github.com/tacplus-dev/redo/releases/tag/v0.2.0)
+- 2026-12-01 looper release v0.2.3 (https://github.com/tacplus-dev/redo/releases/tag/v0.2.3)
+- 2026-12-01 looper release v0.2.4 (https://github.com/tacplus-dev/redo/releases/tag/v0.2.4)
