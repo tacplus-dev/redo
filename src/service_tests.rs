@@ -44,12 +44,12 @@ impl Appender {
     }
 
     async fn send(&self, seq: u64, changes: Vec<RedoChange>, durability: Durability) {
-        self.send_as(None, seq, changes, durability).await;
+        self.send_traced(seq, changes, durability, "").await;
     }
 
-    /// Sends with `tenant` in the deprecated route field, which redo ignores.
-    async fn send_as(&self, tenant: Option<&str>, seq: u64, changes: Vec<RedoChange>, durability: Durability) {
-        let a = RedoAppend { tenant: tenant.unwrap_or_default().into(), seq, changes, durability: durability as i32, ..Default::default() };
+    /// Sends with `trace_id` (field 200), the trace the operation was written in.
+    async fn send_traced(&self, seq: u64, changes: Vec<RedoChange>, durability: Durability, trace_id: &str) {
+        let a = RedoAppend { seq, changes, durability: durability as i32, trace_id: trace_id.into(), ..Default::default() };
         self.tx.send(Ok(a)).await.unwrap();
     }
 
@@ -70,13 +70,7 @@ fn ack(seq: u64, level: Durability) -> RedoAck {
 }
 
 async fn replay(redo: &RedoServer, caller: &Caller) -> Result<Vec<RedoReplayEntry>, tonic::Status> {
-    replay_as(redo, caller, None).await
-}
-
-/// A replay with `tenant` in the deprecated route field, which redo ignores.
-async fn replay_as(redo: &RedoServer, caller: &Caller, tenant: Option<&str>) -> Result<Vec<RedoReplayEntry>, tonic::Status> {
-    let req = RedoReplayRequest { tenant: tenant.unwrap_or_default().into(), ..Default::default() };
-    let mut s = redo.replay(Some(caller), req).await?.into_inner();
+    let mut s = redo.replay(Some(caller), RedoReplayRequest::default()).await?.into_inner();
     let mut out = Vec::new();
     while let Some(e) = tokio::time::timeout(DEADLINE, s.next()).await.expect("replay stalled") {
         out.push(e?);
@@ -114,6 +108,18 @@ fn deletion_traces(link: &InProcessSite, tid: &str) -> Vec<String> {
         .into_iter()
         .filter(|s| s.tid == tid && matches!(s.body, Some(shipment::Body::Deletion(_))))
         .map(|s| s.trace_id)
+        .collect()
+}
+
+/// The trace_ids of the operations of `tid` sent to the second site, by seq.
+fn operation_traces(link: &InProcessSite, tid: &str) -> Vec<(u64, String)> {
+    link.sent()
+        .into_iter()
+        .filter(|s| s.tid == tid)
+        .filter_map(|s| match s.body {
+            Some(shipment::Body::Operation(op)) => Some((op.seq, s.trace_id)),
+            _ => None,
+        })
         .collect()
 }
 
@@ -248,25 +254,6 @@ async fn a_tenant_writes_and_reads_only_its_own_log() {
     b.ack().await;
     assert_eq!(restore(&replay(&redo, &stratum(A)).await.unwrap()).values().next().unwrap(), b"a");
     assert_eq!(restore(&replay(&redo, &stratum(B)).await.unwrap()).values().next().unwrap(), b"b");
-}
-
-#[tokio::test]
-async fn the_request_tenant_field_is_ignored() {
-    // redolog's tenant fields are deprecated on the 2.6 line (tacplus#258): a
-    // tenant's stratum naming another tenant there still reaches only its own log.
-    let dir = tempfile::tempdir().unwrap();
-    let redo = RedoServer(start_core(ONE, dir.path(), 1000, None));
-    let mut b = Appender::open(&redo, &stratum(B)).await.unwrap();
-    b.send(1, vec![put("t.R", "x", b"b")], Durability::Local).await;
-    b.ack().await;
-
-    let mut a = Appender::open(&redo, &stratum(A)).await.unwrap();
-    a.send_as(Some(B), 1, vec![put("t.R", "x", b"a")], Durability::Local).await;
-    assert_eq!(a.ack().await, ack(1, Durability::Local), "seq 1 of A's log, not past B's");
-    assert_eq!(restore(&replay_as(&redo, &stratum(A), Some(B)).await.unwrap()).values().next().unwrap(), b"a");
-    let b_log = replay(&redo, &stratum(B)).await.unwrap();
-    assert_eq!(seqs(&b_log), vec![1]);
-    assert_eq!(restore(&b_log).values().next().unwrap(), b"b");
 }
 
 #[tokio::test]
@@ -587,6 +574,46 @@ async fn a_deletion_carries_its_tombstones_trace_id_to_the_second_site() {
     let a = LogKey::new(ONE, A).unwrap();
     eventually("deleted at the second site", || sites.two.store.is_deleted(&a).unwrap()).await;
     assert_eq!(deletion_traces(&sites.link, A), vec!["t-delete-a".to_string()]);
+}
+
+#[tokio::test]
+async fn an_operation_carries_its_appends_trace_id_to_the_second_site() {
+    let sites = TwoSites::start(1000);
+    let mut s = Appender::open(&sites.redo(), &stratum(A)).await.unwrap();
+    s.send_traced(1, vec![put("t.R", "x", b"1")], Durability::Remote, "t-append-1").await;
+    s.send_traced(2, vec![put("t.R", "x", b"2")], Durability::Remote, "t-append-2").await;
+    s.send(3, vec![put("t.R", "x", b"3")], Durability::Remote).await;
+    for _ in 0..6 {
+        s.ack().await;
+    }
+    assert_eq!(
+        operation_traces(&sites.link, A),
+        vec![(1, "t-append-1".into()), (2, "t-append-2".into()), (3, String::new())]
+    );
+    // The second site keeps it with the operation.
+    let a = LogKey::new(ONE, A).unwrap();
+    let held = sites.two.store.read_tail(&a, 0, 10).unwrap();
+    assert_eq!(held.iter().map(|o| o.trace_id.as_str()).collect::<Vec<_>>(), vec!["t-append-1", "t-append-2", ""]);
+}
+
+#[tokio::test]
+async fn an_operation_shipped_after_a_restart_still_carries_its_trace_id() {
+    let (d1, d2) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let two = start_core(TWO, d2.path(), 1000, None);
+    let link = InProcessSite::new(two.clone());
+    link.set_up(false);
+    let one = start_core(ONE, d1.path(), 1000, Some(link.clone()));
+    let mut s = Appender::open(&RedoServer(one.clone()), &stratum(A)).await.unwrap();
+    s.send_traced(1, vec![put("t.R", "x", b"1")], Durability::Local, "t-append-1").await;
+    s.ack().await;
+    drop(s);
+    one.shutdown().await;
+
+    link.set_up(true);
+    let _one = start_core(ONE, d1.path(), 1000, Some(link.clone()));
+    let a = LogKey::new(ONE, A).unwrap();
+    eventually("shipped", || two.store.last_seq(&a).unwrap() == 1).await;
+    assert_eq!(operation_traces(&link, A), vec![(1, "t-append-1".into())]);
 }
 
 #[tokio::test]
