@@ -1,23 +1,26 @@
 # State: redo
 
-Overwritten to stay current (loopers and agents). Last updated: 2026-11-30 by the looper (#23).
+Overwritten to stay current (loopers and agents). Last updated: 2026-12-01 by the looper (#21).
 
 - **Version / line:** v0.2.3 (source tags on main; v0.1.0 the first, 2026-11-07; v0.1.6 the relock of #14; v0.1.7 the release
   Dockerfile of #15; v0.1.8 its base pinned by digest, #17; v0.2.0 redo as a `/system` service, #19; v0.2.1 the relock of #22
   (tacplus 2.6.17 pinned); v0.2.2 the patch of #20, the base upgraded at build; v0.2.3 the launcher pin of #23, whose
   image does not build (`ARG BASE_IMAGE` after the first `FROM`): v0.2.4, the hub's tag once #23's fix is merged, is
-  the one to deploy); tacplus floor 2.6, pinned by
-  tacplus.lock (tacplus 2.6.17 and its `build` image by digest, #8; relocked in #13, #14, #19 and #22)
+  the one to deploy; v0.2.5, the patch of #21, once it is merged and the gates pass on main); tacplus floor 2.7
+  (#21; 2.6 from #8), pinned by tacplus.lock (tacplus 2.7.2 and its `build:2.7.2` image by digest,
+  sha256:43dbe999…; v2.7.0 and v2.7.1 have no image). tacplus 2.8 is released too: the floor is behind it again
+  (PROPOSALS.md)
 - **Works:** the build pipeline (gitlab.com/tacplus-dev/build) on every land: `just gates` (justfile: generate with
   the pinned tacplus, `cargo build --all-targets --locked`, `cargo test --locked`) and the security checks, whose
   cargo-deny reads deny.toml (the generated crates clarified Apache-2.0 until the pin has tacplus#368's fix) (#11).
   The service, a `/system` service (`spiffe://<td>/system/services/redo`, #19), tested in process (#1): `redolog.Redo` `Append` (seq order per tenant, LOCAL ack after
   fsync, REMOTE ack once the second site has it, MEMORY refused) and `Replay` (snapshot then tail); compaction
   (never past what the second site acked); tenant isolation by the caller's verified tid in its `/tenants/<tid>` namespace (never a request field: redolog's
-  deprecated `tenant` fields are ignored; `/system` callers refused), logs keyed by trust domain + tid; `redo.RedoSite`
+  `tenant` fields are reserved since tacplus 2.7; `/system` callers refused), logs keyed by trust domain + tid; `redo.RedoSite`
   `Append`, accepted only from `/system` redo (shipping, resends and gaps, catch-up after an outage or a restart);
   tenant deletion from kernel's tid tombstones, at both sites, idempotent; the deletion shipped to the second site
-  carries its tombstone's `trace_id`, kept on disk until the second site acks it (#10). The tests wait on one
+  carries its tombstone's `trace_id`, kept on disk until the second site acks it (#10); each operation's shipment
+  carries its `RedoAppend`'s `trace_id` (field 200 since tacplus 2.7), kept in its tail frame, at both sites (#21). The tests wait on one
   60 s `DEADLINE`, so a write-back backlog after a compile does not fail the gates (#7).
   The release [Dockerfile](Dockerfile) the fleet's image pipeline builds (pre-built binary and launcher, base
   `debian:trixie-slim` pinned by digest (#17) and upgraded at build from a dated snapshot.debian.org of trixie, trixie-updates
