@@ -72,7 +72,7 @@ pub(crate) async fn run(core: Arc<Core>, site: Arc<dyn SecondSite>, retry_min: D
     let mut retry = retry_min;
     loop {
         let (tx, rx) = mpsc::channel(BATCH);
-        // trace: unrelated: the shipper is background work started by Core::start; one stream carries every tenant's operations, batched across Append requests (and redolog.RedoAppend carries no trace_id).
+        // trace: unrelated: the shipper is background work started by Core::start; one stream carries every tenant's operations, batched across Append requests; each shipment carries its own operation's trace_id.
         match site.open(Box::pin(ReceiverStream::new(rx))).await {
             Ok(mut acks) => {
                 retry = retry_min;
@@ -181,8 +181,10 @@ async fn ship_tenant(core: &Arc<Core>, key: &LogKey, tx: &mpsc::Sender<Shipment>
             }
             let (n, last) = (ops.len(), ops.last().map(|o| o.seq).unwrap_or(0));
             for op in ops {
-                // trace: unrelated: the shipper is background work; each batch is built from many Append requests, so it has no one trace to carry (and redolog.RedoAppend carries no trace_id).
-                send(tx, shipment(shipment::Body::Operation(op))).await?;
+                // An operation is caused by one Append: it carries that append's
+                // trace_id, kept in its frame (Store::append), after a restart too.
+                let trace_id = op.trace_id.clone();
+                send(tx, Shipment { trace_id, ..shipment(shipment::Body::Operation(op)) }).await?;
             }
             let mut held = shipped;
             for _ in 0..n {

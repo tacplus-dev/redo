@@ -253,7 +253,8 @@ impl Core {
         }
         check_changes(&m.changes)?;
         let (store, k, seq) = (self.store.clone(), key.clone(), m.seq);
-        tokio::task::spawn_blocking(move || store.append(&k, seq, m.changes))
+        // The operation keeps its append's trace_id, which its shipment carries.
+        tokio::task::spawn_blocking(move || store.append(&k, seq, m.changes, &m.trace_id))
             .await
             .map_err(|e| Status::internal(e.to_string()))?
             .map_err(|e| store_status(e, seq))?;
@@ -282,7 +283,7 @@ impl Core {
         let (store, k) = (self.store.clone(), key.clone());
         let held = tokio::task::spawn_blocking(move || match body {
             shipment::Body::Deletion(_) => store.delete(&k, None).map(|_| None),
-            shipment::Body::Operation(op) => match store.append(&k, op.seq, op.changes) {
+            shipment::Body::Operation(op) => match store.append(&k, op.seq, op.changes, &op.trace_id) {
                 Ok(()) => Ok(Some(op.seq)),
                 // A resend, or past a gap: the source goes on from what is held.
                 Err(StoreError::OutOfOrder { last }) => Ok(Some(last)),

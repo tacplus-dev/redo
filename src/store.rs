@@ -2,7 +2,8 @@
 //! the tail behind it.
 //!
 //! `<root>/<trust domain>/<tid>/` holds:
-//! - `tail`: the operations since the snapshot, in seq order, one frame each.
+//! - `tail`: the operations since the snapshot, in seq order, one frame each,
+//!   with the trace_id of the append that wrote it (empty for none).
 //!   An append is on disk (fsync) before it returns, which is the LOCAL ack.
 //! - `snapshot`: the live entries at the last seq the snapshot folds in. Its
 //!   first frame is the header (that seq, no changes); every other frame is one
@@ -149,8 +150,9 @@ impl Store {
     }
 
     /// Appends the operation at `seq`, which must be one more than the last seq
-    /// the log holds, and returns once it is on disk.
-    pub fn append(&self, key: &LogKey, seq: u64, changes: Vec<RedoChange>) -> Result<(), StoreError> {
+    /// the log holds, and returns once it is on disk. Its frame keeps `trace_id`,
+    /// the trace it was written in (empty for none), for its shipment.
+    pub fn append(&self, key: &LogKey, seq: u64, changes: Vec<RedoChange>, trace_id: &str) -> Result<(), StoreError> {
         let log = self.log(key)?;
         let mut log = log.lock().unwrap();
         if log.deleted {
@@ -169,7 +171,7 @@ impl Store {
             sync_dir(&log.dir)?;
             log.tail = Some(f);
         }
-        let frame = frame(&ShippedOperation { seq, changes, ..Default::default() });
+        let frame = frame(&ShippedOperation { seq, changes, trace_id: trace_id.into(), ..Default::default() });
         let f = log.tail.as_mut().unwrap();
         let offset = f.seek(SeekFrom::End(0))?;
         if let Err(e) = f.write_all(&frame).and_then(|_| f.sync_data()) {
@@ -439,7 +441,7 @@ impl Iterator for Replay {
         if let Some(f) = self.snapshot.as_mut() {
             match read_whole_frame(f, "the snapshot") {
                 Ok(Some(op)) => {
-                    return Some(Ok(RedoReplayEntry { seq: op.seq, changes: op.changes, from_snapshot: true }));
+                    return Some(Ok(RedoReplayEntry { seq: op.seq, changes: op.changes, from_snapshot: true, ..Default::default() }));
                 }
                 Ok(None) => self.snapshot = None,
                 Err(e) => return Some(self.fail(e)),
@@ -455,7 +457,7 @@ impl Iterator for Replay {
                 Err(e) => return Some(self.fail(e)),
             };
             self.tail_left -= 1;
-            return Some(Ok(RedoReplayEntry { seq: op.seq, changes: op.changes, from_snapshot: false }));
+            return Some(Ok(RedoReplayEntry { seq: op.seq, changes: op.changes, from_snapshot: false, ..Default::default() }));
         }
         None
     }

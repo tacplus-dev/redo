@@ -29,10 +29,11 @@ pub const DEADLINE: Duration = Duration::from_secs(60);
 pub fn put(record_type: &str, key: &str, value: &[u8]) -> RedoChange {
     RedoChange {
         record_type: record_type.into(),
-        key: Some(RedoKey { key: Some(redo_key::Key::StringKey(key.into())) }),
+        key: Some(RedoKey { key: Some(redo_key::Key::StringKey(key.into())), ..Default::default() }),
         op: RedoOp::Put as i32,
         value: value.to_vec(),
         revision: 1,
+        ..Default::default()
     }
 }
 
@@ -40,10 +41,11 @@ pub fn put(record_type: &str, key: &str, value: &[u8]) -> RedoChange {
 pub fn del(record_type: &str, key: &str) -> RedoChange {
     RedoChange {
         record_type: record_type.into(),
-        key: Some(RedoKey { key: Some(redo_key::Key::StringKey(key.into())) }),
+        key: Some(RedoKey { key: Some(redo_key::Key::StringKey(key.into())), ..Default::default() }),
         op: RedoOp::Delete as i32,
         value: vec![],
         revision: 2,
+        ..Default::default()
     }
 }
 
