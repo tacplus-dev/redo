@@ -45,16 +45,6 @@ the looper then marks it `promoted` or `declined` here with the date.
   CVE-2026-124851 in libzstd1 reached main and only the nightly scan found it. Running trivy over the base plus
   the Dockerfile's upgrade (or over the image built from it) in the security checks would catch this kind of lag
   on the land that brings it. That is a change to the build pipeline, so it is that repository's to take up.
-- **Ship each operation with its append's `trace_id`, once the sys contract carries one** (2026-11-15, nightly
-  scan): tacplus's USER.md ("Distributed Tracing") says `trace_id` (field 200) is on every message, but the
-  messages tacplus 2.6.1 generates for the sys contract `redolog.Redo` (`RedoAppend`, `RedoAck`,
-  `RedoReplayRequest`, `RedoReplayEntry`, target/generated-sources/model/types/sys/redolog) have none, while
-  redo's own (`Shipment`, `ShippedOperation`, `ShipmentAck`) and kernel's `TenantIdRow` do. So a Stratum's trace
-  ends at `Append`, and the shipper's `// trace: unrelated:` markers in src/ship.rs are right today. When a tacplus
-  release gives `RedoAppend` its field 200 (tacplus#265 revisits tracing), keep each operation's `trace_id` in its
-  tail frame (`ShippedOperation` already has the field, so the frame format does not change) and ship it on the
-  operation's `Shipment`, as a deletion already carries its tombstone's (#10), with a test asserting it arrives;
-  drop the markers then. Until then there is nothing to propagate.
 - **ROADMAP.md "Now" to the floor in force** (2026-11-16, #9): #9's change 4 asks for it, but a looper's land that
   touches ROADMAP.md is refused unless the issue's own text says it is at Jody's request (tacplus-dev/looper#123),
   and #9's does not, so this is for an agent at Jody's request (or for the looper, once #9's body says so). "Now"
@@ -92,6 +82,8 @@ the looper then marks it `promoted` or `declined` here with the date.
   `--cfg curve25519_dalek_backend="avx512"` or `target_feature=+avx512ifma,+avx512vl` (or `-C target-cpu=native`
   on such a CPU), and nothing in redo's build sets either. `cargo update -p curve25519-dalek --precise 5.1.0` would
   clear it.)
+  (2026-12-01, #21: the move to tacplus 2.7.2 drops `serde_yaml` and `unsafe-libyaml`, `rustls-pemfile` and `chrono`
+  from Cargo.lock, and takes `url` 2.5.9. Of the five, none is left in the lock; `curve25519-dalek` is as it was.)
 - **One launcher pin for the fleet and the images** (2026-11-30, #23): fleet-seatrials' `images/pins.yaml` still
   builds `launcher_commit` c575e14 (before launcher#7, whose probe speaks TLS with any certificate) and its
   `service.cloudbuild.yaml` puts it beside every service's Dockerfile. redo took it until #23, which pins the
@@ -109,8 +101,25 @@ the looper then marks it `promoted` or `declined` here with the date.
   a parse, not BuildKit. The build image has no container runtime, so `docker build --check` (or a full build of
   the Dockerfile against a stub binary) needs a build-pipeline job that has one (gitlab.com/tacplus-dev/build),
   for every service's Dockerfile at once.
+- **The floor to 2.8** (2026-12-01, #21): #21 moved the floor to 2.7 (v2.7.2), as it asked, but v2.8.0 was
+  released the same day with `build:2.8` published (sha256:2b40f0b3…), so the floor is behind the latest line
+  again. The nightly scan files it, as it filed #8 and #21; the move is the same: `tacplus.yaml`, `tacplus pin`,
+  the rust section of proto/dependencies.yaml from tacplus's example at that tag, and Cargo.lock as the pinned image
+  resolves it.
+- **Replay with each operation's `trace_id`** (2026-12-01, #21): since 2.7 `RedoReplayEntry` carries field 200
+  too, and each tail frame keeps its append's `trace_id` (#21), so a replay could hand it back with the operation
+  (a snapshot's entries have none: a fold has no one trace). Nothing reads it yet; Stratum's replay would decide.
+- **Drop deny.toml's license clarifications now** (2026-12-01, #21): tacplus#368 is closed and the pin is on
+  the 2.7 line, so the generated crates' manifests may declare their license now; check the generated
+  Cargo.toml files in the pinned image and delete the clarifications (the entry above) if they do.
 
 ## Promoted / declined
+- **Ship each operation with its append's `trace_id`** (2026-11-15, nightly scan; done 2026-12-01, #21): tacplus
+  2.7 gives every generated message `trace_id` (field 200, tacplus#327), `RedoAppend`'s included. Each operation's
+  tail frame keeps its append's `trace_id` (`ShippedOperation` already had the field, so the frame format did not
+  change), its `Shipment` to the second site carries it (after a restart too), and the second site keeps it in its
+  own frame; tests in src/service_tests.rs and src/store_tests.rs assert it. The shipper's `// trace: unrelated:`
+  marker stays only on opening the stream, which no one request causes.
 - **redo as a `/system` service on tacplus 2.6.16, released** (2026-11-28, #19; approved for Jody 2026-11-28, built
   2026-11-28, #19): `tenant_owned`/`pinned_tenant` and `RESTORE_TID` gone; a log's tenant is the caller's verified
   `tid` claim (tacplus 2.6.16: the namespace `/tenants/<name>` never names the tid), `RedoAppend.tenant` and
