@@ -1,15 +1,15 @@
 # State: redo
 
-Overwritten to stay current (loopers and agents). Last updated: 2026-12-02 by the looper (#16).
+Overwritten to stay current (loopers and agents). Last updated: 2026-12-02 by the looper (#28).
 
 - **Version / line:** v0.2.3 (source tags on main; v0.1.0 the first, 2026-11-07; v0.1.6 the relock of #14; v0.1.7 the release
   Dockerfile of #15; v0.1.8 its base pinned by digest, #17; v0.2.0 redo as a `/system` service, #19; v0.2.1 the relock of #22
   (tacplus 2.6.17 pinned); v0.2.2 the patch of #20, the base upgraded at build; v0.2.3 the launcher pin of #23, whose
   image does not build (`ARG BASE_IMAGE` after the first `FROM`): v0.2.4, the hub's tag once #23's fix is merged, is
-  the one to deploy; v0.2.5, the patch of #21, once it is merged and the gates pass on main); tacplus floor 2.7
-  (#21; 2.6 from #8), pinned by tacplus.lock (tacplus 2.7.2 and its `build:2.7.2` image by digest,
-  sha256:43dbe999…; v2.7.0 and v2.7.1 have no image). tacplus 2.8 is released too: the floor is behind it again
-  (PROPOSALS.md)
+  the one to deploy; v0.2.5, the patch of #21; v0.2.7, the patch of #28, once it is merged and the gates pass on
+  main); tacplus floor 2.8 (#28; 2.7 from #21, 2.6 from #8), pinned by tacplus.lock (tacplus 2.8.0 and its
+  `build:2.8.0` image by digest, sha256:2b40f0b3…), whose chassis reads its bootstrap config and projected token
+  file from config, not the environment (tacplus#262)
 - **Works:** the build pipeline (gitlab.com/tacplus-dev/build) on every land: `just gates` (justfile: generate with
   the pinned tacplus, `cargo build --all-targets --locked`, `cargo test --locked`) and the security checks, whose
   cargo-deny reads deny.toml (the generated crates clarified Apache-2.0 until the pin has tacplus#368's fix) (#11).

@@ -101,11 +101,6 @@ the looper then marks it `promoted` or `declined` here with the date.
   a parse, not BuildKit. The build image has no container runtime, so `docker build --check` (or a full build of
   the Dockerfile against a stub binary) needs a build-pipeline job that has one (gitlab.com/tacplus-dev/build),
   for every service's Dockerfile at once.
-- **The floor to 2.8** (2026-12-01, #21): #21 moved the floor to 2.7 (v2.7.2), as it asked, but v2.8.0 was
-  released the same day with `build:2.8` published (sha256:2b40f0b3…), so the floor is behind the latest line
-  again. The nightly scan files it, as it filed #8 and #21; the move is the same: `tacplus.yaml`, `tacplus pin`,
-  the rust section of proto/dependencies.yaml from tacplus's example at that tag, and Cargo.lock as the pinned image
-  resolves it.
 - **Replay with each operation's `trace_id`** (2026-12-01, #21): since 2.7 `RedoReplayEntry` carries field 200
   too, and each tail frame keeps its append's `trace_id` (#21), so a replay could hand it back with the operation
   (a snapshot's entries have none: a fold has no one trace). Nothing reads it yet; Stratum's replay would decide.
@@ -114,6 +109,10 @@ the looper then marks it `promoted` or `declined` here with the date.
   Cargo.toml files in the pinned image and delete the clarifications (the entry above) if they do.
 
 ## Promoted / declined
+- **The floor to 2.8** (2026-12-01, #21; done 2026-12-02, #28): `tacplus.yaml` declares 2.8, `tacplus.lock` pins
+  v2.8.0 and `build:2.8.0` by digest (sha256:2b40f0b3…). v2.8.0's example/proto/dependencies.yaml has the same rust
+  section as v2.7.2's, so proto/dependencies.yaml did not change; its chassis reads the bootstrap config and the
+  projected token file from config, not the environment (tacplus#262), with `ServiceManager::new()` unchanged.
 - **Ship each operation with its append's `trace_id`** (2026-11-15, nightly scan; done 2026-12-01, #21): tacplus
   2.7 gives every generated message `trace_id` (field 200, tacplus#327), `RedoAppend`'s included. Each operation's
   tail frame keeps its append's `trace_id` (`ShippedOperation` already had the field, so the frame format did not
