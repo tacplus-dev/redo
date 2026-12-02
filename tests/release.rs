@@ -74,6 +74,41 @@ fn layers_the_prebuilt_binary_on_the_base_and_compiles_nothing() {
     }
 }
 
+/// Every `FROM`, its build arguments read at their defaults, names its image by digest (#16; the decision
+/// security-gates-ship-only-2026-11-23, point 2: immutable tags only), so a rebuild of the same commit ships the
+/// same base. `scratch` is no image, so nothing to pin. Nightly maintenance moves the digest (tacplus-dev/looper#234).
+#[test]
+fn every_base_is_pinned_by_digest() {
+    let all = instructions();
+    let defaults: Vec<(String, String)> = all
+        .iter()
+        .filter_map(|i| i.strip_prefix("ARG "))
+        .filter_map(|a| a.split_once('='))
+        .map(|(k, v)| (format!("${{{}}}", k.trim()), v.trim().to_string()))
+        .collect();
+    let froms = with("FROM");
+    assert!(!froms.is_empty(), "no FROM in {all:#?}");
+    for from in froms {
+        let mut image = from["FROM ".len()..]
+            .split_whitespace()
+            .find(|w| !w.starts_with("--"))
+            .unwrap_or_default()
+            .to_string();
+        for (arg, value) in &defaults {
+            image = image.replace(arg, value);
+        }
+        if image == "scratch" {
+            continue;
+        }
+        let (tagged, digest) = image.split_once("@sha256:").unwrap_or((image.as_str(), ""));
+        let hex = digest.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+        assert!(
+            tagged.contains(':') && digest.len() == 64 && hex,
+            "{from} is {image}, not <image>:<tag>@sha256:<digest>"
+        );
+    }
+}
+
 /// The `${NAME}`s an instruction names (Docker's own expansion: `$NAME` and `${NAME:-default}` forms included).
 fn variables(instruction: &str) -> Vec<String> {
     let mut out = Vec::new();
