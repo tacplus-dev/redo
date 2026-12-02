@@ -30,3 +30,7 @@ Append-only: add entries at the end, never edit or remove one (CI enforces it). 
 - 2026-12-01 looper release v0.2.0 (https://github.com/tacplus-dev/redo/releases/tag/v0.2.0)
 - 2026-12-01 looper release v0.2.3 (https://github.com/tacplus-dev/redo/releases/tag/v0.2.3)
 - 2026-12-01 looper release v0.2.4 (https://github.com/tacplus-dev/redo/releases/tag/v0.2.4)
+- 2026-12-02 looper issue Release image base pinned by digest, not the floating tag (#16)
+- 2026-12-01 looper issue tacplus floor 2.6 is behind the latest released line (2.7): move the floor to 2.7 once build:2.7 is published (#21)
+- 2026-12-02 looper release v0.2.5 (https://github.com/tacplus-dev/redo/releases/tag/v0.2.5)
+- 2026-12-02 looper release v0.2.6 (https://github.com/tacplus-dev/redo/releases/tag/v0.2.6)
