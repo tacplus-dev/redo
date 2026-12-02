@@ -40,8 +40,10 @@ async fn main() {
 }
 
 async fn run() -> Result<(), Box<dyn Error>> {
-    // ServiceManager::new() reads BOOTSTRAP_CONFIG, connects to kernel over
-    // mTLS, and returns once the service has an identity and config.
+    // ServiceManager::new() reads the bootstrap config (the -c/--config file,
+    // else /etc/tacplus/bootstrap.yaml; no env var names it since tacplus 2.8,
+    // tacplus#262), connects to kernel over mTLS, and returns once the service
+    // has an identity and config.
     let sm = Arc::new(ServiceManager::new().await?);
 
     // No second site yet: the deployed link is a generated cross-deployment S2S
