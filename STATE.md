@@ -1,6 +1,6 @@
 # State: redo
 
-Overwritten to stay current (loopers and agents). Last updated: 2026-12-02 by the looper (#28).
+Overwritten to stay current (loopers and agents). Last updated: 2026-12-07 by the project looper (#31).
 
 - **Version / line:** v0.2.3 (source tags on main; v0.1.0 the first, 2026-11-07; v0.1.6 the relock of #14; v0.1.7 the release
   Dockerfile of #15; v0.1.8 its base pinned by digest, #17; v0.2.0 redo as a `/system` service, #19; v0.2.1 the relock of #22
@@ -23,8 +23,9 @@ Overwritten to stay current (loopers and agents). Last updated: 2026-12-02 by th
   carries its `RedoAppend`'s `trace_id` (field 200 since tacplus 2.7), kept in its tail frame, at both sites (#21). The tests wait on one
   60 s `DEADLINE`, so a write-back backlog after a compile does not fail the gates (#7).
   The release [Dockerfile](Dockerfile) the fleet's image pipeline builds (pre-built binary and launcher, base
-  `debian:trixie-slim` pinned by digest (#17) and upgraded at build from a dated snapshot.debian.org of trixie, trixie-updates
-  and trixie-security, failing below libzstd1 1.5.7+dfsg-1+deb13u1 (CVE-2026-124851, #20), 65532:65532, `HEALTH_PORT=8444`
+  `debian:trixie-slim` pinned by digest (#17) and upgraded at build from snapshot.debian.org's 20261206T000000Z of trixie,
+  trixie-updates and trixie-security, failing below libzstd1 1.5.7+dfsg-1+deb13u1 (CVE-2026-124851, #20) and libssl3t64,
+  openssl-provider-legacy and openssl 3.5.10-1~deb13u1 (CVE-2026-107494, CVE-2026-124709, #31), 65532:65532, `HEALTH_PORT=8444`
   with no `HEALTH_CA` under the launcher release v0.1.0 pinned by sha256, whose probe is plaintext, not the fleet's
   pre-launcher#7 build that probed TLS and killed redo every 5 minutes on seatrials (#23)), checked by tests/release.rs
   in the gates (#15), every `FROM` by digest (#16), every expansion against Docker's ARG scoping too; the gates never build the image itself.

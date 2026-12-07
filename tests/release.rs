@@ -191,8 +191,9 @@ fn installs_ca_certificates() {
 }
 
 /// The base tag lags Debian's security fixes (#20: trixie-slim 13.8 ships libzstd1 1.5.7+dfsg-1,
-/// CVE-2026-124851), so the image upgrades it at build from a dated snapshot of trixie, trixie-updates and
-/// trixie-security, the way gateway's does (gateway#38), and fails below the fixed version.
+/// CVE-2026-124851; #31: and OpenSSL 3.5.9-1~deb13u1, CVE-2026-107494 and CVE-2026-124709), so the image
+/// upgrades it at build from a dated snapshot of trixie, trixie-updates and trixie-security, the way gateway's
+/// does (gateway#38, gateway#107), and fails below the fixed versions.
 #[test]
 fn upgrades_the_base_from_a_dated_snapshot_and_fails_below_the_fixed_versions() {
     let run = with("RUN");
@@ -205,20 +206,31 @@ fn upgrades_the_base_from_a_dated_snapshot_and_fails_below_the_fixed_versions() 
         .find(snapshot)
         .map(|n| &upgrade[n + snapshot.len()..])
         .unwrap_or_else(|| panic!("the upgrade is not from snapshot.debian.org: {upgrade}"));
-    // A fixed date, one that carries the fix: trixie-security had it on 2026-11-24T21:57:23Z.
+    // A fixed date, one that carries the fixes: trixie-security had libzstd1's on 2026-11-24T21:57:23Z, and
+    // OpenSSL 3.5.10-1~deb13u1 from 2026-12-04 (in the snapshot of 20261206T000000Z).
     let date = &at[..at.find('/').expect("a snapshot date")];
     assert!(
-        date.len() == 16 && date.as_bytes()[8] == b'T' && date.ends_with('Z') && date >= "20261125T000000Z",
-        "the snapshot is not dated on or after 20261125T000000Z: {date}"
+        date.len() == 16 && date.as_bytes()[8] == b'T' && date.ends_with('Z') && date >= "20261206T000000Z",
+        "the snapshot is not dated on or after 20261206T000000Z: {date}"
     );
     for suite in ["debian trixie ", "debian trixie-updates ", "debian-security trixie-security"] {
         assert!(upgrade.contains(suite), "the upgrade does not read {suite:?}: {upgrade}");
     }
     assert!(upgrade.contains("update") && upgrade.contains("--no-install-recommends"), "{upgrade}");
+    assert!(upgrade.contains("dpkg --compare-versions"), "no floor in {upgrade}");
+    // openssl is not in the slim base: ca-certificates brings it, so the floors are checked after its install.
     assert!(
-        upgrade.contains("dpkg --compare-versions") && upgrade.contains("libzstd1=1.5.7+dfsg-1+deb13u1"),
-        "no libzstd1 floor at 1.5.7+dfsg-1+deb13u1 in {upgrade}"
+        upgrade.find("install -y --no-install-recommends ca-certificates") < upgrade.find("for floor in "),
+        "the floors are checked before ca-certificates is installed: {upgrade}"
     );
+    for floor in [
+        "libzstd1=1.5.7+dfsg-1+deb13u1",
+        "libssl3t64=3.5.10-1~deb13u1",
+        "openssl-provider-legacy=3.5.10-1~deb13u1",
+        "openssl=3.5.10-1~deb13u1",
+    ] {
+        assert!(upgrade.contains(&format!(" {floor}")), "no floor {floor} in {upgrade}");
+    }
     assert!(upgrade.contains("exit 1"), "the floor does not fail the build: {upgrade}");
     assert!(upgrade.contains("rm -rf") && upgrade.contains("/var/lib/apt/lists/*"), "the lists stay: {upgrade}");
 }

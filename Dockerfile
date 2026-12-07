@@ -49,21 +49,24 @@ LABEL org.opencontainers.image.authors="Jody Scott <jody@thescottsweb.com>" \
 
 # The chassis talks TLS to kernel: ca-certificates is not in the slim base.
 # The base tag lags Debian's fixes (13.8's ships libzstd1 1.5.7+dfsg-1,
-# CVE-2026-124851): upgrade it from trixie, trixie-updates and trixie-security
-# as snapshot.debian.org dated them, so every build installs the same packages,
-# fail the build below the fixed versions (#20, as gateway#38 does), and drop
-# what apt and dpkg write (lists, caches, logs). Drop the floor once the
-# relocked digest carries the fix.
-RUN printf 'deb [check-valid-until=no] http://snapshot.debian.org/archive/%s/20261128T000000Z/ %s main\n' \
+# CVE-2026-124851, and OpenSSL 3.5.9-1~deb13u1, CVE-2026-107494 and
+# CVE-2026-124709): upgrade it from trixie, trixie-updates and trixie-security
+# as snapshot.debian.org dated them, so every build installs the same packages
+# (trixie-security's libzstd1 deb13u1 and OpenSSL 3.5.10-1~deb13u1, the openssl
+# ca-certificates brings with it included), fail the build below the fixed
+# versions (#20, #31, as gateway#38 and gateway#107 do), and drop what apt and
+# dpkg write (lists, caches, logs). Drop a floor once the relocked digest
+# carries its fix.
+RUN printf 'deb [check-valid-until=no] http://snapshot.debian.org/archive/%s/20261206T000000Z/ %s main\n' \
       debian trixie debian trixie-updates debian-security trixie-security > /tmp/snapshot.list \
  && apt="apt-get -qq -o Dir::Etc::SourceList=/tmp/snapshot.list -o Dir::Etc::SourceParts=/nonexistent -o Acquire::Retries=3" \
  && $apt update \
  && DEBIAN_FRONTEND=noninteractive $apt upgrade -y --no-install-recommends \
  && DEBIAN_FRONTEND=noninteractive $apt install -y --no-install-recommends ca-certificates \
- && for floor in libzstd1=1.5.7+dfsg-1+deb13u1; do \
+ && for floor in libzstd1=1.5.7+dfsg-1+deb13u1 libssl3t64=3.5.10-1~deb13u1 openssl-provider-legacy=3.5.10-1~deb13u1 openssl=3.5.10-1~deb13u1; do \
       have="$(dpkg-query -W -f='${Version}' "${floor%%=*}")"; \
       dpkg --compare-versions "$have" ge "${floor#*=}" \
-        || { echo "${floor%%=*} $have is older than ${floor#*=} (#20)" >&2; exit 1; }; \
+        || { echo "${floor%%=*} $have is older than ${floor#*=} (#20, #31)" >&2; exit 1; }; \
     done \
  && $apt clean \
  && rm -rf /tmp/snapshot.list /var/lib/apt/lists/* /var/cache/apt/*.bin /var/log/apt/* /var/log/dpkg.log \
