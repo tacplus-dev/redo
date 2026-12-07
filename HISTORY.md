@@ -34,3 +34,4 @@ Append-only: add entries at the end, never edit or remove one (CI enforces it). 
 - 2026-12-01 looper issue tacplus floor 2.6 is behind the latest released line (2.7): move the floor to 2.7 once build:2.7 is published (#21)
 - 2026-12-02 looper release v0.2.5 (https://github.com/tacplus-dev/redo/releases/tag/v0.2.5)
 - 2026-12-02 looper release v0.2.6 (https://github.com/tacplus-dev/redo/releases/tag/v0.2.6)
+- 2026-12-07 agent issue Cargo.lock: serde_json 1.0.154 -> 1.0.157 (RUSTSEC-2026-0649, -0650) and curve25519-dalek 5.0.0 -> 5.1.0 (RUSTSEC-2026-0620), lockfile-only (https://rustsec.org/advisories/RUSTSEC-2026-0620)
