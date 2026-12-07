@@ -1,6 +1,6 @@
 # State: redo
 
-Overwritten to stay current (loopers and agents). Last updated: 2026-12-07 by the project looper (#31).
+Overwritten to stay current (loopers and agents). Last updated: 2026-12-07 by the project looper (#31, tacplus-dev/looper#398).
 
 - **Version / line:** v0.2.3 (source tags on main; v0.1.0 the first, 2026-11-07; v0.1.6 the relock of #14; v0.1.7 the release
   Dockerfile of #15; v0.1.8 its base pinned by digest, #17; v0.2.0 redo as a `/system` service, #19; v0.2.1 the relock of #22
@@ -29,6 +29,8 @@ Overwritten to stay current (loopers and agents). Last updated: 2026-12-07 by th
   with no `HEALTH_CA` under the launcher release v0.1.0 pinned by sha256, whose probe is plaintext, not the fleet's
   pre-launcher#7 build that probed TLS and killed redo every 5 minutes on seatrials (#23)), checked by tests/release.rs
   in the gates (#15), every `FROM` by digest (#16), every expansion against Docker's ARG scoping too; the gates never build the image itself.
+  The release scan reads that base digest with tacplus-dev/looper#398: `security-exceptions.yaml` accepts its
+  OpenSSL and libzstd1 findings (CVE-2026-107494, CVE-2026-124709, CVE-2026-124851) there until 2026-12-31 (#31).
 - **Released / deployed:** nowhere yet.
 - **Known gaps:** no deployed second site: a `DURABILITY_REMOTE` append is refused (FAILED_PRECONDITION) until the
   cross-deployment link (tacplus#204, #1 step 2). No published image or GitHub release yet (#2): the Dockerfile exists (#15), not the release workflow. Never run in a fleet: the
