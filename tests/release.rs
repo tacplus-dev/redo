@@ -1,8 +1,8 @@
-//! The release image (Dockerfile, #15), read against what the fleet's image pipeline hands it
-//! (tacplus-dev/fleet-seatrials images/service.cloudbuild.yaml): the binary pre-built at target/release/redo,
-//! and the build args VERSION, VCS_REF and TARGETARCH, for linux/arm64 and linux/amd64. It also hands in a
-//! launcher beside the Dockerfile, launcher-linux-<arch>, built from the commit its images/pins.yaml names,
-//! which the image does not take: it pins its own launcher release (#23).
+//! The release image (Dockerfile, #15), read against what the release hands it: the binaries the gates
+//! cross-build, one per platform, at bin/redo-linux-<arch> (justfile: release-binaries), and the build args
+//! VERSION, VCS_REF and TARGETARCH, for linux/arm64 and linux/amd64 in one buildx build. A pipeline may also hand
+//! in a launcher beside the Dockerfile, launcher-linux-<arch>, which the image does not take: it pins its own
+//! launcher release (#23).
 
 use std::path::{Path, PathBuf};
 
@@ -50,7 +50,7 @@ fn has(want: &str) {
 
 #[test]
 fn layers_the_prebuilt_binary_on_the_base_and_compiles_nothing() {
-    // A public base by default (glibc: the pipeline builds <arch>-unknown-linux-gnu); a fleet may hand in its own.
+    // A public base by default (the binary is static musl); a fleet may hand in its own.
     assert_eq!(
         with("FROM"),
         ["FROM scratch AS launcher", "FROM ${BASE_IMAGE}"],
@@ -68,7 +68,7 @@ fn layers_the_prebuilt_binary_on_the_base_and_compiles_nothing() {
         base.is_some() && base < from,
         "ARG BASE_IMAGE=debian:trixie-slim@sha256:<digest> before the first FROM: {all:#?}"
     );
-    has("COPY target/release/redo /usr/local/bin/redo");
+    has("COPY bin/redo-linux-${TARGETARCH} /usr/local/bin/redo");
     for i in with("RUN") {
         assert!(!i.contains("cargo") && !i.contains("rustc"), "the image compiles: {i}");
     }
@@ -326,14 +326,63 @@ fn runs_as_a_fixed_non_root_user_that_owns_the_data_dir() {
 fn the_build_context_keeps_what_the_dockerfile_copies_and_drops_the_rest() {
     let ignore = read(".dockerignore");
     let lines: Vec<&str> = ignore.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).collect();
-    // The pipeline's build tree (target/, CARGO_HOME at .cargo, .fleet) stays out of the context but for the binary.
-    for want in ["target/", "!target/release/redo", ".cargo/", ".fleet/", ".git/"] {
+    // The build tree (target/, CARGO_HOME at .cargo, .fleet) stays out of the context.
+    for want in ["target/", ".cargo/", ".fleet/", ".git/"] {
         assert!(lines.contains(&want), "no {want} in .dockerignore: {lines:?}");
     }
-    assert!(
-        lines.iter().position(|l| *l == "target/") < lines.iter().position(|l| *l == "!target/release/redo"),
-        "the exception must follow target/: {lines:?}"
-    );
+    // The binaries the image copies (bin/redo-linux-<arch>) stay in it: nothing excludes bin/ or everything.
+    for l in &lines {
+        let pattern = l.trim_start_matches('/');
+        assert!(
+            !(pattern.starts_with("bin") || pattern.starts_with('*') || pattern == "."),
+            "{l} keeps the binaries out of the context: {lines:?}"
+        );
+    }
     // The launcher the pipeline puts beside the Dockerfile is not the image's (#23): keep it out.
     assert!(lines.contains(&"launcher-linux-*"), "no launcher-linux-* in .dockerignore: {lines:?}");
+}
+
+/// The release builds linux/amd64 and linux/arm64 in one `docker buildx build` from what the gates built: a
+/// binary the gates built for their runner's machine alone, copied by a path that is not per platform, would ship
+/// in the other platform's image too and not run there, and the release refuses it (tacplus-dev/looper's
+/// publish). So the image copies its platform's binary by `${TARGETARCH}`, and nothing else the gates built.
+#[test]
+fn copies_its_platforms_binary_by_targetarch() {
+    let all = instructions();
+    let copies: Vec<&String> =
+        all.iter().filter(|i| i.starts_with("COPY ") || i.starts_with("ADD ")).filter(|i| !i.contains("--from=")).collect();
+    let context: Vec<&String> = copies.iter().copied().filter(|i| !i.contains("://")).collect();
+    assert_eq!(
+        context,
+        ["COPY bin/redo-linux-${TARGETARCH} /usr/local/bin/redo"],
+        "the image copies from its context only its platform's binary: {all:#?}"
+    );
+    let arg = all.iter().position(|i| i == "ARG TARGETARCH");
+    let copy = all.iter().position(|i| i.starts_with("COPY bin/redo-linux-"));
+    let last_from = all.iter().rposition(|i| i.starts_with("FROM "));
+    assert!(arg > last_from && arg < copy, "ARG TARGETARCH in the last stage before the binary's COPY: {all:#?}");
+}
+
+/// The gates build what the image copies: both platforms' static binaries, cross-built with cargo-zigbuild (the
+/// build image carries it and zig), each put at the path the Dockerfile reads for its TARGETARCH.
+#[test]
+fn the_gates_build_the_binary_for_both_platforms() {
+    let justfile = read("justfile");
+    let gates = justfile
+        .lines()
+        .find(|l| l.starts_with("gates:"))
+        .unwrap_or_else(|| panic!("no gates recipe in {justfile}"));
+    assert!(gates.split_whitespace().any(|d| d == "release-binaries"), "the gates do not build the binaries: {gates}");
+    let recipe = justfile
+        .split_once("\nrelease-binaries:")
+        .map(|(_, r)| r.split("\n\n").next().unwrap())
+        .unwrap_or_else(|| panic!("no release-binaries recipe in {justfile}"));
+    assert!(recipe.contains("set -euo pipefail"), "a failed build must fail the gates: {recipe}");
+    assert!(recipe.contains("cargo zigbuild --release --locked --target \"$triple\""), "{recipe}");
+    for (arch, triple) in [("amd64", "x86_64-unknown-linux-musl"), ("arm64", "aarch64-unknown-linux-musl")] {
+        assert!(recipe.contains(&format!("{arch}={triple}")), "no {arch} build for {triple}: {recipe}");
+    }
+    assert!(recipe.contains(r#"cp "target/$triple/release/redo" "bin/redo-linux-$arch""#), "{recipe}");
+    // The binaries are the gates' outputs, never committed.
+    assert!(read(".gitignore").lines().any(|l| l.trim() == "bin/"), "bin/ is not ignored");
 }

@@ -1,9 +1,10 @@
 # redo Release Image
 # Layers the pre-built redo binary onto a minimal runtime image. It compiles
-# nothing: the fleet's image pipeline (fleet-seatrials images/service.cloudbuild.yaml)
-# cross-builds <arch>-unknown-linux-gnu and puts the binary at target/release/redo,
-# once per platform (linux/arm64, and linux/amd64), the RUN steps running under
-# QEMU for a platform the worker is not. tests/release.rs checks this file.
+# nothing: the gates cross-build the static musl binary for both platforms the
+# release builds in one buildx build (linux/amd64 and linux/arm64; justfile:
+# release-binaries) to bin/redo-linux-<arch>, and the image copies its
+# platform's by TARGETARCH, the RUN steps running under QEMU for a platform the
+# builder is not. tests/release.rs checks this file.
 
 # Every service runs under the launcher (github.com/tacplus-dev/launcher): PID 1
 # that forwards signals, propagates the exit code, and kills a deadlocked child
@@ -17,7 +18,7 @@
 ARG LAUNCHER_VERSION=v0.1.0
 
 # The base is a build argument: a fleet may hand in its own hardened base, the
-# default is the public one (glibc, as the binary is built for), pinned by
+# default is the public one (the static binary needs no libc of it), pinned by
 # digest (#17): the nightly relock moves it to the tag's newest. Declared
 # before the first FROM, so it is global and FROM ${BASE_IMAGE} sees it: after
 # a FROM it would be that stage's alone, and the base blank (v0.2.3, #23).
@@ -81,11 +82,12 @@ RUN groupadd --system --gid 65532 redo \
       --home-dir /nonexistent --shell /usr/sbin/nologin redo \
  && install -d -o 65532 -g 65532 -m 0700 /var/lib/redo
 
-COPY target/release/redo /usr/local/bin/redo
+# This platform's binary, as the gates built it.
+ARG TARGETARCH
+COPY bin/redo-linux-${TARGETARCH} /usr/local/bin/redo
 
 # The launcher probes plaintext (no HEALTH_CA): the chassis's health_probe_port,
 # 8444 by default, which serves only grpc.health.v1, not the TLS port 8443.
-ARG TARGETARCH
 COPY --from=launcher /launcher-linux-${TARGETARCH} /usr/local/bin/launcher
 ENV LAUNCH_CMD="redo" HEALTH_PORT=8444
 USER 65532:65532

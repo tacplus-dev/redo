@@ -35,3 +35,4 @@ Append-only: add entries at the end, never edit or remove one (CI enforces it). 
 - 2026-12-02 looper release v0.2.5 (https://github.com/tacplus-dev/redo/releases/tag/v0.2.5)
 - 2026-12-02 looper release v0.2.6 (https://github.com/tacplus-dev/redo/releases/tag/v0.2.6)
 - 2026-12-07 agent issue Cargo.lock: serde_json 1.0.154 -> 1.0.157 (RUSTSEC-2026-0649, -0650) and curve25519-dalek 5.0.0 -> 5.1.0 (RUSTSEC-2026-0620), lockfile-only (https://rustsec.org/advisories/RUSTSEC-2026-0620)
+- 2026-12-08 looper issue The gates cross-build the release binary per platform (cargo-zigbuild, musl) to bin/redo-linux-<arch>, which the Dockerfile COPYs by TARGETARCH: the first release run refused target/release/redo (tacplus-dev/looper#287)

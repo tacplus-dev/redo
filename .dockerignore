@@ -1,8 +1,7 @@
-# The image copies the pre-built binary (Dockerfile); the fleet pipeline's build
-# tree stays out of the context, and so does the launcher it puts beside this
-# file: the image pins its own release (#23).
+# The image copies the gates' pre-built binaries, bin/redo-linux-<arch>
+# (Dockerfile); the build tree stays out of the context, and so does a launcher
+# a pipeline puts beside this file: the image pins its own release (#23).
 target/
-!target/release/redo
 .cargo/
 .fleet/
 .git/

@@ -48,11 +48,11 @@ file, because tacplus 2.6.1 writes no `license` into their manifests
 
 ## The image
 
-The [Dockerfile](Dockerfile) compiles nothing: it layers a pre-built `target/release/redo` (glibc,
-`<arch>-unknown-linux-gnu`) and the launcher release `LAUNCHER_VERSION` (v0.1.0, each platform's asset verified by
-its sha256), onto `BASE_IMAGE` (`debian:trixie-slim` by default), as a fleet's image pipeline hands the binary over
-(fleet-seatrials `images/service.cloudbuild.yaml`), with the build args `VERSION`, `VCS_REF` and `TARGETARCH`, for
-linux/arm64 and linux/amd64. The launcher that pipeline puts beside the Dockerfile is not taken: it is built from
-the commit the fleet pins, whose probe before v0.1.0 spoke TLS to the plaintext port and killed redo (#23). It runs
+The [Dockerfile](Dockerfile) compiles nothing: it layers its platform's pre-built `bin/redo-linux-${TARGETARCH}`
+(static musl, which `just gates` cross-builds for both platforms with cargo-zigbuild: `just release-binaries`) and
+the launcher release `LAUNCHER_VERSION` (v0.1.0, each platform's asset verified by its sha256), onto `BASE_IMAGE`
+(`debian:trixie-slim` by default), with the build args `VERSION`, `VCS_REF` and `TARGETARCH`, for linux/arm64 and
+linux/amd64 in one buildx build. A launcher a pipeline puts beside the Dockerfile is not taken: the fleet's is built
+from the commit it pins, whose probe before v0.1.0 spoke TLS to the plaintext port and killed redo (#23). It runs
 as 65532:65532, owning `/var/lib/redo` (`Config.data_dir`'s default), under the launcher, which probes the chassis's
 plaintext health port, 8444, with no `HEALTH_CA`. `cargo test` checks it against those inputs (tests/release.rs, #15).
