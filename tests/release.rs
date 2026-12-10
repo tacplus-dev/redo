@@ -207,11 +207,12 @@ fn upgrades_the_base_from_a_dated_snapshot_and_fails_below_the_fixed_versions() 
         .map(|n| &upgrade[n + snapshot.len()..])
         .unwrap_or_else(|| panic!("the upgrade is not from snapshot.debian.org: {upgrade}"));
     // A fixed date, one that carries the fixes: trixie-security had libzstd1's on 2026-11-24T21:57:23Z, and
-    // OpenSSL 3.5.10-1~deb13u1 from 2026-12-04 (in the snapshot of 20261206T000000Z).
+    // OpenSSL 3.5.10-1~deb13u1 from 2026-12-04, and glibc 2.41-12+deb13u6 (CVE-2026-136270) from 2026-12-09
+    // (in the snapshot of 20261210T000000Z).
     let date = &at[..at.find('/').expect("a snapshot date")];
     assert!(
-        date.len() == 16 && date.as_bytes()[8] == b'T' && date.ends_with('Z') && date >= "20261206T000000Z",
-        "the snapshot is not dated on or after 20261206T000000Z: {date}"
+        date.len() == 16 && date.as_bytes()[8] == b'T' && date.ends_with('Z') && date >= "20261210T000000Z",
+        "the snapshot is not dated on or after 20261210T000000Z: {date}"
     );
     for suite in ["debian trixie ", "debian trixie-updates ", "debian-security trixie-security"] {
         assert!(upgrade.contains(suite), "the upgrade does not read {suite:?}: {upgrade}");
@@ -224,6 +225,7 @@ fn upgrades_the_base_from_a_dated_snapshot_and_fails_below_the_fixed_versions() 
         "the floors are checked before ca-certificates is installed: {upgrade}"
     );
     for floor in [
+        "libc6=2.41-12+deb13u6",
         "libzstd1=1.5.7+dfsg-1+deb13u1",
         "libssl3t64=3.5.10-1~deb13u1",
         "openssl-provider-legacy=3.5.10-1~deb13u1",

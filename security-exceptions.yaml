@@ -6,7 +6,7 @@
 # openssl-provider-legacy) and CVE-2026-124851 (libzstd1 1.5.7+dfsg-1), HIGH, in the
 # base debian:trixie-slim the Dockerfile builds FROM (8aa5a7bf, 13.8, the tag's newest).
 # The release stage upgrades to 3.5.10-1~deb13u1 and 1.5.7+dfsg-1+deb13u1 from the
-# 20261206 snapshot and fails below them (#20, #31), so the image ships fixed, but the
+# 20261210 snapshot and fails below them (#20, #31), so the image ships fixed, but the
 # scan reads the FROM (looper#398). Applied by the project looper under Jody's
 # gateway#75 rule (2026-11-29, an exception scoped to the pinned digest, lapsing when it
 # moves; Jody can reverse it on #31); expires 2026-12-31. A base image's finding is
@@ -14,16 +14,21 @@
 exceptions:
   - id: CVE-2026-107494
     where: "image debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0*"
-    reason: "#31, OpenSSL (libssl3t64, openssl-provider-legacy) in the base debian:trixie-slim lags Debian's fix (3.5.10-1~deb13u1); the release stage upgrades to 3.5.10-1~deb13u1 at build from the 20261206 snapshot and fails below it; lapses when the base digest moves to a build carrying it"
+    reason: "#31, OpenSSL (libssl3t64, openssl-provider-legacy) in the base debian:trixie-slim lags Debian's fix (3.5.10-1~deb13u1); the release stage upgrades to 3.5.10-1~deb13u1 at build from the 20261210 snapshot and fails below it; lapses when the base digest moves to a build carrying it"
     decided_by: "project looper under jodydadescott's gateway#75 rule for the Dockerfiles' bases (on #31, 2026-12-07)"
     expires: 2026-12-31
   - id: CVE-2026-124709
     where: "image debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0*"
-    reason: "#31, OpenSSL (libssl3t64, openssl-provider-legacy) in the base debian:trixie-slim lags Debian's fix (3.5.10-1~deb13u1); the release stage upgrades to 3.5.10-1~deb13u1 at build from the 20261206 snapshot and fails below it; lapses when the base digest moves to a build carrying it"
+    reason: "#31, OpenSSL (libssl3t64, openssl-provider-legacy) in the base debian:trixie-slim lags Debian's fix (3.5.10-1~deb13u1); the release stage upgrades to 3.5.10-1~deb13u1 at build from the 20261210 snapshot and fails below it; lapses when the base digest moves to a build carrying it"
     decided_by: "project looper under jodydadescott's gateway#75 rule for the Dockerfiles' bases (on #31, 2026-12-07)"
     expires: 2026-12-31
   - id: CVE-2026-124851
     where: "image debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0*"
-    reason: "#31, libzstd1 in the base debian:trixie-slim lags Debian's fix (1.5.7+dfsg-1+deb13u1); the release stage upgrades to 1.5.7+dfsg-1+deb13u1 at build from the 20261206 snapshot and fails below it; lapses when the base digest moves to a build carrying it"
+    reason: "#31, libzstd1 in the base debian:trixie-slim lags Debian's fix (1.5.7+dfsg-1+deb13u1); the release stage upgrades to 1.5.7+dfsg-1+deb13u1 at build from the 20261210 snapshot and fails below it; lapses when the base digest moves to a build carrying it"
     decided_by: "project looper under jodydadescott's gateway#75 rule for the Dockerfiles' bases (on #31, 2026-12-07)"
+    expires: 2026-12-31
+  - id: CVE-2026-136270
+    where: "image debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0*"
+    reason: "glibc (libc6, libc-bin 2.41-12+deb13u4) in the base debian:trixie-slim lags Debian's fix (2.41-12+deb13u6, trixie-security 2026-12-09, DSA-6693-1); the release stage upgrades to it at build from the 20261210 snapshot and fails below it; lapses when the base digest moves to a build carrying it (#31's shape)"
+    decided_by: "project looper under jodydadescott's gateway#75 rule for the Dockerfiles' bases (2026-12-10; the same finding Jody approved on kernel, tacplus#1169 2026-12-09)"
     expires: 2026-12-31

@@ -58,13 +58,13 @@ LABEL org.opencontainers.image.authors="Jody Scott <jody@thescottsweb.com>" \
 # versions (#20, #31, as gateway#38 and gateway#107 do), and drop what apt and
 # dpkg write (lists, caches, logs). Drop a floor once the relocked digest
 # carries its fix.
-RUN printf 'deb [check-valid-until=no] http://snapshot.debian.org/archive/%s/20261206T000000Z/ %s main\n' \
+RUN printf 'deb [check-valid-until=no] http://snapshot.debian.org/archive/%s/20261210T000000Z/ %s main\n' \
       debian trixie debian trixie-updates debian-security trixie-security > /tmp/snapshot.list \
  && apt="apt-get -qq -o Dir::Etc::SourceList=/tmp/snapshot.list -o Dir::Etc::SourceParts=/nonexistent -o Acquire::Retries=3" \
  && $apt update \
  && DEBIAN_FRONTEND=noninteractive $apt upgrade -y --no-install-recommends \
  && DEBIAN_FRONTEND=noninteractive $apt install -y --no-install-recommends ca-certificates \
- && for floor in libzstd1=1.5.7+dfsg-1+deb13u1 libssl3t64=3.5.10-1~deb13u1 openssl-provider-legacy=3.5.10-1~deb13u1 openssl=3.5.10-1~deb13u1; do \
+ && for floor in libc6=2.41-12+deb13u6 libzstd1=1.5.7+dfsg-1+deb13u1 libssl3t64=3.5.10-1~deb13u1 openssl-provider-legacy=3.5.10-1~deb13u1 openssl=3.5.10-1~deb13u1; do \
       have="$(dpkg-query -W -f='${Version}' "${floor%%=*}")"; \
       dpkg --compare-versions "$have" ge "${floor#*=}" \
         || { echo "${floor%%=*} $have is older than ${floor#*=} (#20, #31)" >&2; exit 1; }; \
