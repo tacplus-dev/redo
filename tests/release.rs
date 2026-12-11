@@ -238,10 +238,10 @@ fn upgrades_the_base_from_a_dated_snapshot_and_fails_below_the_fixed_versions() 
 }
 
 /// The launcher release the image pins, and its assets' sha256 (the release's checksums.txt).
-const LAUNCHER_VERSION: &str = "v0.1.0";
+const LAUNCHER_VERSION: &str = "v0.1.1";
 const LAUNCHER_SHA256: [(&str, &str); 2] = [
-    ("amd64", "903693ab56879b5a5b54779c3e20efa3ddd5f1269fb0c2274882befb7df69e0f"),
-    ("arm64", "f07933da11e08812afa87d814ecbd187087f20c2af7f62d0c1d356754643ec16"),
+    ("amd64", "f1c6685461b798eb5fc438e87db1012afccef77256d40bd8879078881a6c1a88"),
+    ("arm64", "34a6a263673fd53f7c55a0520068b0f218a6b8c35bcb6d18fa949808e01c3119"),
 ];
 
 #[test]

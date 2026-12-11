@@ -15,7 +15,7 @@
 # this file: that one is built from the commit its images/pins.yaml names, and
 # before v0.1.0 (launcher#7) its probe spoke TLS to HEALTH_PORT, which the
 # plaintext port refuses, so it killed redo every HEALTH_TIMEOUT (#23).
-ARG LAUNCHER_VERSION=v0.1.0
+ARG LAUNCHER_VERSION=v0.1.1
 
 # The base is a build argument: a fleet may hand in its own hardened base, the
 # default is the public one (the static binary needs no libc of it), pinned by
@@ -28,10 +28,10 @@ ARG BASE_IMAGE=debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e743
 # (COPY --from=launcher below), as kernel's does.
 FROM scratch AS launcher
 ARG LAUNCHER_VERSION
-ADD --checksum=sha256:903693ab56879b5a5b54779c3e20efa3ddd5f1269fb0c2274882befb7df69e0f --chmod=755 \
+ADD --checksum=sha256:f1c6685461b798eb5fc438e87db1012afccef77256d40bd8879078881a6c1a88 --chmod=755 \
     https://github.com/tacplus-dev/launcher/releases/download/${LAUNCHER_VERSION}/launcher-linux-amd64 \
     /launcher-linux-amd64
-ADD --checksum=sha256:f07933da11e08812afa87d814ecbd187087f20c2af7f62d0c1d356754643ec16 --chmod=755 \
+ADD --checksum=sha256:34a6a263673fd53f7c55a0520068b0f218a6b8c35bcb6d18fa949808e01c3119 --chmod=755 \
     https://github.com/tacplus-dev/launcher/releases/download/${LAUNCHER_VERSION}/launcher-linux-arm64 \
     /launcher-linux-arm64
 
